@@ -1,0 +1,15 @@
+# Framework da API
+fastapi
+uvicorn[standard]
+
+# Manipulação de Imagem e ZPL
+Pillow
+zplgrf
+
+# Utilitários
+python-dotenv
+httpx
+
+# Testes
+pytest
+pytest-asyncio

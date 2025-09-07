@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException
 import zplgrf
 
 from app.models.schemas import GenerateLabelRequest
-from app.services.adk_service import get_schema_for_category, get_attributes_for_product
+from app.services.adk_service import get_label_data
 from app.services.label_service import create_label_image
 
 router = APIRouter(
@@ -19,25 +19,14 @@ async def generate_label_endpoint(request: GenerateLabelRequest):
     Orquestra a geração de uma etiqueta de produto.
     """
     try:
-        # 1. Obter o schema para a categoria
-        schema = await get_schema_for_category(request.category)
+        # 1. Obter todos os dados da etiqueta com uma única chamada de alto nível
+        label_data = await get_label_data(request.product_name, request.category)
 
-        # 2. Obter os atributos para o produto usando o schema
-        attributes = await get_attributes_for_product(request.product_name, schema)
+        # 2. Criar a imagem da etiqueta
+        image = create_label_image(label_data)
 
-        # 3. Montar os dados completos do produto
-        product_data = {
-            "product_name": request.product_name,
-            "category": request.category,
-            "attributes": attributes,
-        }
-
-        # 4. Criar a imagem da etiqueta
-        image = create_label_image(product_data)
-
-        # 5. Converter a imagem para ZPL
-        grf = zplgrf.GRF.from_image(image)
-        zpl_data = grf.to_zpl()
+        # 3. Converter a imagem para ZPL
+        zpl_data = zplgrf.GRF.from_image(image).to_zpl()
 
         return {"zpl_data": zpl_data}
 

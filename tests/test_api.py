@@ -6,27 +6,21 @@ from PIL import Image
 
 from app.main import app
 
-# Mock para a classe GRF inteira
-@patch('app.api.endpoints.zplgrf.GRF')
+
+@patch('app.api.endpoints.zplgrf')
 @patch('app.api.endpoints.create_label_image')
-@patch('app.api.endpoints.get_attributes_for_product', new_callable=AsyncMock)
-@patch('app.api.endpoints.get_schema_for_category', new_callable=AsyncMock)
+@patch('app.api.endpoints.get_label_data', new_callable=AsyncMock)
 def test_generate_label_endpoint(
-    mock_get_schema, mock_get_attributes, mock_create_label, mock_grf_class
+    mock_get_label_data, mock_create_label, mock_zplgrf
 ):
     """
-    Testa o endpoint de geração de etiqueta, incluindo a conversão para ZPL.
+    Testa o endpoint de geração de etiqueta, mockando os serviços subjacentes.
     """
     # Configuração dos Mocks
-    mock_get_schema.return_value = {"schema": "mock_schema"}
-    mock_get_attributes.return_value = {"attributes": "mock_attributes"}
+    mock_get_label_data.return_value = {"product_name": "...", "attributes": {}}
     mock_image = MagicMock(spec=Image.Image)
     mock_create_label.return_value = mock_image
-
-    # Configura o mock da classe GRF
-    mock_grf_instance = MagicMock()
-    mock_grf_instance.to_zpl.return_value = "^XA...mock_zpl...^XZ"
-    mock_grf_class.from_image.return_value = mock_grf_instance
+    mock_zplgrf.GRF.from_image.return_value.to_zpl.return_value = "^XA...mock_zpl...^XZ"
 
     client = TestClient(app)
 
@@ -38,10 +32,7 @@ def test_generate_label_endpoint(
     assert response.status_code == 200
     assert response.json() == {"zpl_data": "^XA...mock_zpl...^XZ"}
 
-    mock_get_schema.assert_called_once()
-    mock_get_attributes.assert_called_once()
-    mock_create_label.assert_called_once()
-    # Verifica se o construtor da classe foi chamado com a imagem
-    mock_grf_class.from_image.assert_called_once_with(mock_image)
-    # Verifica se o método de conversão foi chamado na instância
-    mock_grf_instance.to_zpl.assert_called_once()
+    # Verifica se os serviços foram chamados
+    mock_get_label_data.assert_called_once_with(payload["product_name"], payload["category"])
+    mock_create_label.assert_called_once_with(mock_get_label_data.return_value)
+    mock_zplgrf.GRF.from_image.assert_called_once_with(mock_image)
